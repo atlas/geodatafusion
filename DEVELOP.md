@@ -131,8 +131,8 @@ bundled GEOS 3.14.1, the version the parity tests are recorded with (see
 
 Functions in the `proj/` provider (ST_Transform, ST_TransformPipeline,
 ST_InverseTransformPipeline) call [PROJ](https://proj.org/) through `proj-sys`, behind the
-`proj` feature. It links the system PROJ when pkg-config finds PROJ 9.6.2 or later, and
-otherwise builds the bundled PROJ 9.6.2. `proj-bundled` always builds the bundled one, and
+`proj` feature. It links the system PROJ when pkg-config finds PROJ 9.9.0 or later, and
+otherwise builds the bundled PROJ 9.9.0. `proj-bundled` always builds the bundled one, and
 `--all-features` includes it. The source build needs cmake, a C++ compiler, the `sqlite3`
 command and the SQLite development files (`sqlite3 libsqlite3-dev` on Debian and Ubuntu); it
 takes about a minute. PROJ reads its database, `proj.db`, at runtime: from the install prefix

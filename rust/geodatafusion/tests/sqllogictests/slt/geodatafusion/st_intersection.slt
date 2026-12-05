@@ -108,7 +108,7 @@ POINT(1.5 1.5)
 POLYGON((2 2,2 1,1 1,1 2,2 2))
 
 # Geography: intersected in the plane _ST_BestSRID chooses for both
-# In a Lambert azimuthal equal-area tile, rounded: PROJ 9.6.2 and 9.8.1 differ by 1e-8
+# In a Lambert azimuthal equal-area tile, rounded: PROJ versions differ by about 1e-8
 query T
 SELECT ST_AsText(ST_Intersection('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))'::geography, 'LINESTRING(-5 5, 15 5)'::geography), 7)
 ----

@@ -25,10 +25,10 @@ geos-3_11 = ["dep:geos", "geos/v3_11_0"]
 # tests are recorded with; see tests/sqllogictests/README.md.
 geos-static = ["geos-3_11", "geos/static"]
 # Enables PROJ-backed UDFs (ST_Transform and the pipeline functions). Links the system PROJ if
-# pkg-config finds PROJ >= 9.6.2; otherwise proj-sys builds its bundled PROJ 9.6.2 from source,
+# pkg-config finds PROJ >= 9.9.0; otherwise proj-sys builds its bundled PROJ 9.9.0 from source,
 # which needs cmake and sqlite3. PROJ reads proj.db at runtime (PROJ_DATA to point it elsewhere).
 proj = ["dep:proj-sys"]
-# Always builds the bundled PROJ 9.6.2 from source, ignoring the system library.
+# Always builds the bundled PROJ 9.9.0 from source, ignoring the system library.
 proj-bundled = ["proj", "proj-sys/bundled_proj"]
 # Enables ST_AsMVTGeom, which clips and validates polygons with Wagyu, the C++ library PostGIS
 # uses (vendored in geodatafusion-wagyu and compiled with the system C++ compiler), and clips

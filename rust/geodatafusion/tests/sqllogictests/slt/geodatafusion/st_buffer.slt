@@ -211,7 +211,7 @@ SELECT ST_Buffer('POINT(10 50)'::geography, 1000, 2)
 ----
 SRID=4326;POLYGON((10.0139512339 49.999878917,10.0097318359 49.993555784,9.99981349946 49.9910073106,9.990004346 49.9937257972,9.98604867195 50.0001194058,9.99026556262 50.0064434082,10.0001865947 50.0089926749,10.0099982555 50.0062733188,10.0139512339 49.999878917))
 
-# In a Lambert azimuthal equal-area tile, rounded: PROJ 9.6.2 and 9.8.1 differ by 1e-8
+# In a Lambert azimuthal equal-area tile, rounded: PROJ versions differ by about 1e-8
 query T
 SELECT ST_AsText(ST_Buffer('LINESTRING(0 0, 20 10)'::geography, 1000, 'quad_segs=1 endcap=flat'), 6)
 ----
