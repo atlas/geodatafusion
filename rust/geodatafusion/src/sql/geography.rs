@@ -228,4 +228,67 @@ mod test {
             "{error}"
         );
     }
+
+    /// Geography constructors and casts refuse a projected embedded SRID even when the input is
+    /// computed after analysis (such as a folded `decode(...)` or `concat(...)`) or read from a
+    /// column at execution time.
+    #[tokio::test]
+    async fn test_geography_input_refuses_projected_srid() {
+        let ctx = context();
+        let ewkb_3857 = "0101000020110f0000000000000000f03f0000000000000040";
+        for (sql, expected_fn) in [
+            (
+                format!("SELECT ST_GeogFromWKB(decode('{ewkb_3857}', 'hex'))"),
+                "st_geogfromwkb",
+            ),
+            (
+                format!(
+                    "SELECT ST_GeogFromWKB(b) FROM (VALUES (decode('{ewkb_3857}', 'hex'))) AS t(b)"
+                ),
+                "st_geogfromwkb",
+            ),
+            (
+                "SELECT ST_GeogFromText(concat('SRID=3857;', 'POINT(1 2)'))".to_string(),
+                "st_geogfromtext",
+            ),
+            (
+                "SELECT ST_GeogFromText(t) FROM (VALUES ('SRID=3857;POINT(1 2)')) AS v(t)"
+                    .to_string(),
+                "st_geogfromtext",
+            ),
+            (
+                "SELECT ST_GeographyFromText(concat('SRID=3857;', 'POINT(1 2)'))".to_string(),
+                "st_geographyfromtext",
+            ),
+            (
+                format!("SELECT decode('{ewkb_3857}', 'hex')::geography"),
+                "geography",
+            ),
+            (
+                format!("SELECT geography(decode('{ewkb_3857}', 'hex'))"),
+                "geography",
+            ),
+            (
+                "SELECT t::geography FROM (VALUES ('SRID=3857;POINT(1 2)')) AS v(t)".to_string(),
+                "geography",
+            ),
+            (
+                format!("SELECT t::geography FROM (VALUES ('{ewkb_3857}')) AS v(t)"),
+                "geography",
+            ),
+        ] {
+            let error = ctx
+                .sql(&sql)
+                .await
+                .unwrap()
+                .collect()
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains(&format!("{expected_fn}: {LON_LAT_ONLY} (SRID 3857)")),
+                "{sql}: {error}"
+            );
+        }
+    }
 }
