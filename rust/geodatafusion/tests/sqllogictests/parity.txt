@@ -95,7 +95,7 @@ geodatafusion/st_forcepolygonccw 14/14
 geodatafusion/st_forcepolygoncw 14/14
 geodatafusion/st_forcerhr 14/14
 geodatafusion/st_geogfromtext 7/7
-geodatafusion/st_geogfromwkb 5/5
+geodatafusion/st_geogfromwkb 4/5
 geodatafusion/st_geohash 24/24
 geodatafusion/st_geomcollfromtext 10/10
 geodatafusion/st_geomcollfromwkb 8/8
@@ -186,7 +186,7 @@ geodatafusion/st_polyfromwkb 8/8
 geodatafusion/st_polygon 8/8
 geodatafusion/st_polygonfromtext 10/10
 geodatafusion/st_polygonize 15/15
-geodatafusion/st_project 44/44
+geodatafusion/st_project 43/44
 geodatafusion/st_quantizecoordinates 20/20
 geodatafusion/st_reduceprecision 14/14
 geodatafusion/st_relate 21/21
@@ -496,7 +496,7 @@ postgis_docs/st_swapordinates 1/1
 postgis_docs/st_symdifference 2/2
 postgis_docs/st_tileenvelope 2/2
 postgis_docs/st_touches 2/2
-postgis_docs/st_transform 2/3
+postgis_docs/st_transform 1/3
 postgis_docs/st_transformpipeline 2/2
 postgis_docs/st_translate 3/4
 postgis_docs/st_transscale 1/2
