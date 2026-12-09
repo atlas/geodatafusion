@@ -24,7 +24,9 @@ use crate::udf::native::io::util::wkb::ewkb_srid;
 use crate::udf::native::util::box_geometry::box_geometry;
 use crate::util::ewkt::{ewkt_srid_prefix, parse_ewkt};
 use crate::util::field::{geometry_array, input_metadata, wkb_return_field};
-use crate::util::geography::{CoerceIntoRange, geography_metadata, geography_srid, is_geography};
+use crate::util::geography::{
+    CoerceIntoRange, geography_metadata, geography_spheroid, geography_srid, is_geography,
+};
 use crate::util::kernel::map_geometry_to_wkb;
 use crate::util::signature::{Arg, coerce_args};
 use crate::util::srid::{SRID_GEOGRAPHY_DEFAULT, SRID_UNKNOWN, crs_to_srid, srid_to_crs};
@@ -266,7 +268,12 @@ pub(crate) fn cast_impl(
     hex: bool,
 ) -> GeoDataFusionResult<ColumnarValue> {
     let return_field = Arc::clone(&args.return_field);
-    let result = convert(name, args, hex)?;
+    if target == Target::Geography
+        && let Some(srid) = geography_srid(&return_field)
+    {
+        geography_spheroid(name, srid)?;
+    }
+    let result = convert(name, args, target, hex)?;
     if target == Target::Geometry {
         return Ok(ColumnarValue::Array(result));
     }
@@ -276,7 +283,12 @@ pub(crate) fn cast_impl(
 }
 
 /// The value converted to WKB with the type of the return field.
-fn convert(name: &str, args: ScalarFunctionArgs, hex: bool) -> GeoDataFusionResult<Arc<dyn Array>> {
+fn convert(
+    name: &str,
+    args: ScalarFunctionArgs,
+    target: Target,
+    hex: bool,
+) -> GeoDataFusionResult<Arc<dyn Array>> {
     let GeoArrowType::Wkb(output_type) = GeoArrowType::from_arrow_field(&args.return_field)? else {
         return Err(internal_datafusion_err!("{name}: unexpected return field").into());
     };
@@ -312,6 +324,7 @@ fn convert(name: &str, args: ScalarFunctionArgs, hex: bool) -> GeoDataFusionResu
                 texts.as_string::<i32>(),
                 output_type,
                 column_srid,
+                target,
                 hex,
             )?
         }
@@ -322,7 +335,7 @@ fn convert(name: &str, args: ScalarFunctionArgs, hex: bool) -> GeoDataFusionResu
             let mut builder = WkbBuilder::<i32>::new(output_type);
             for buffer in buffers.as_binary::<i32>() {
                 match buffer {
-                    Some(buffer) => push_ewkb(name, &mut builder, buffer, column_srid)?,
+                    Some(buffer) => push_ewkb(name, &mut builder, buffer, column_srid, target)?,
                     None => builder.push_geometry(None::<&wkt::Wkt<f64>>)?,
                 }
             }
@@ -348,6 +361,7 @@ fn parse_texts(
     texts: &arrow_array::StringArray,
     output_type: WkbType,
     column_srid: i32,
+    target: Target,
     hex: bool,
 ) -> GeoDataFusionResult<Arc<dyn Array>> {
     let mut builder = WkbBuilder::<i32>::new(output_type);
@@ -358,11 +372,11 @@ fn parse_texts(
         };
         if hex && is_hex_ewkb(text) {
             let buffer = decode_hex(text).map_err(|e| exec_datafusion_err!("{name}: {e}"))?;
-            push_ewkb(name, &mut builder, &buffer, column_srid)?;
+            push_ewkb(name, &mut builder, &buffer, column_srid, target)?;
             continue;
         }
         let (srid, geometry) = parse_ewkt(text).map_err(|e| exec_datafusion_err!("{name}: {e}"))?;
-        check_row_srid(name, srid, column_srid)?;
+        check_row_srid(name, srid, column_srid, target)?;
         builder.push_geometry(Some(&geometry))?;
     }
     Ok(builder.finish().into_array_ref())
@@ -373,23 +387,31 @@ fn push_ewkb(
     builder: &mut WkbBuilder<i32>,
     buffer: &[u8],
     column_srid: i32,
+    target: Target,
 ) -> GeoDataFusionResult<()> {
-    check_row_srid(name, ewkb_srid(buffer), column_srid)?;
+    check_row_srid(name, ewkb_srid(buffer), column_srid, target)?;
     let geometry = wkb::reader::read_wkb(buffer)
         .map_err(|e| exec_datafusion_err!("{name}: invalid WKB: {e}"))?;
     builder.push_geometry(Some(&geometry))?;
     Ok(())
 }
 
-/// A row's embedded SRID must be the column's, or unknown.
-fn check_row_srid(name: &str, srid: Option<i32>, column_srid: i32) -> Result<()> {
-    match srid {
-        Some(srid) if srid != SRID_UNKNOWN && srid != column_srid => Err(exec_datafusion_err!(
+/// A row's embedded SRID must be the column's, or unknown; for geography it must also be
+/// longitude/latitude.
+fn check_row_srid(name: &str, srid: Option<i32>, column_srid: i32, target: Target) -> Result<()> {
+    let Some(srid) = srid.filter(|srid| *srid != SRID_UNKNOWN) else {
+        return Ok(());
+    };
+    if target == Target::Geography {
+        geography_spheroid(name, srid)?;
+    }
+    if srid != column_srid {
+        return Err(exec_datafusion_err!(
             "{name}: Geometry SRID ({srid}) does not match column SRID ({column_srid}); \
              geodatafusion stores one SRID per column"
-        )),
-        _ => Ok(()),
+        ));
     }
+    Ok(())
 }
 
 /// PostGIS reads text starting with `0` as hex-encoded EWKB: its first byte, the byte order, is
