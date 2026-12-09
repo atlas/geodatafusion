@@ -33,7 +33,7 @@ datafusion-doc = "55"
 datafusion-macros = "55"
 flatgeobuf = { version = "5.0", default-features = false }
 futures = "0.3"
-geo = "0.33.1"
+geo = { version = "0.34.0", default-features = false }
 geo-traits = "0.3.0"
 geographiclib-rs = "0.2.7"
 geoarrow-array = "0.9.0"

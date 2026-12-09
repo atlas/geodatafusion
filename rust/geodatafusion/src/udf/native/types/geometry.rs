@@ -412,7 +412,9 @@ fn decode_hex(text: &str) -> std::result::Result<Vec<u8>, String> {
             .ok_or_else(|| format!("Invalid hex character {:?}", byte as char))
     };
     text.as_bytes()
-        .chunks_exact(2)
-        .map(|pair| Ok(digit(pair[0])? << 4 | digit(pair[1])?))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[high, low]| Ok(digit(high)? << 4 | digit(low)?))
         .collect()
 }
