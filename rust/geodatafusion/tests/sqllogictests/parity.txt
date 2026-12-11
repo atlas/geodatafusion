@@ -321,7 +321,7 @@ postgis_docs/st_coveragesimplify 0/1
 postgis_docs/st_coverageunion 1/1
 postgis_docs/st_coveredby 1/1
 postgis_docs/st_covers 2/2
-postgis_docs/st_cpawithin 0/1
+postgis_docs/st_cpawithin 1/1
 postgis_docs/st_curven 0/1
 postgis_docs/st_curvetoline 0/4
 postgis_docs/st_delaunaytriangles 3/3
@@ -331,7 +331,7 @@ postgis_docs/st_dimension 1/1
 postgis_docs/st_disjoint 2/2
 postgis_docs/st_distance 5/6
 postgis_docs/st_distance_spheroid 1/1
-postgis_docs/st_distancecpa 0/1
+postgis_docs/st_distancecpa 1/1
 postgis_docs/st_distancesphere 1/1
 postgis_docs/st_dump 0/2
 postgis_docs/st_dumppoints 0/4

@@ -8,8 +8,8 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-datafusion = "55.0"
-geodatafusion = "0.6"
+datafusion = "56.0"
+geodatafusion = "0.7"
 ```
 
 Optional features: `geos-3_11` for the functions PostGIS computes with GEOS (`geos-static` builds
