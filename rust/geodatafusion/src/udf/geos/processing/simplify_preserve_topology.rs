@@ -13,6 +13,7 @@ use datafusion::logical_expr::{
 use datafusion_macros::user_doc;
 use geo_traits::GeometryTrait;
 use geoarrow_array::GeoArrowArray;
+use geos::{Geom, Geometry};
 use wkt::Wkt;
 
 use crate::error::GeoDataFusionResult;
@@ -121,7 +122,44 @@ impl GeometryKernel for SimplifyPreserveTopologyKernel {
         // PostGIS keeps a Z from GEOS only when the input has Z.
         let want_z = has_z(geom);
         let tolerance = self.tolerance.value(row);
-        let simplified = to_geos(geom)?.topology_preserve_simplify(tolerance)?;
+        let simplified = simplify(&to_geos(geom)?, tolerance)?;
         Ok(Some(from_geos(&simplified, want_z)?))
+    }
+}
+
+/// `geom` simplified within `tolerance`, and valid if `geom` is. GEOS 3.12.1 removes a ring's
+/// first point without a look at the polygon's holes, which can leave one outside its shell. A
+/// smaller tolerance then keeps the polygon whole.
+fn simplify(geom: &Geometry, tolerance: f64) -> GeoDataFusionResult<Geometry> {
+    let simplified = geom.topology_preserve_simplify(tolerance)?;
+    if simplified.is_valid()? || !geom.is_valid()? {
+        return Ok(simplified);
+    }
+    let mut within = tolerance;
+    for _ in 0..64 {
+        within /= 2.0;
+        let simplified = geom.topology_preserve_simplify(within)?;
+        if simplified.is_valid()? {
+            return Ok(simplified);
+        }
+    }
+    Ok(Geom::clone(geom)?)
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_a_hole_stays_in_its_shell_at_any_tolerance() {
+        let geom = Geometry::new_from_wkt(
+            "POLYGON((0 0,30 0,30 30,0 30,0 0),(4 4,6 4,6 6,4 6,4 4))",
+        )
+        .unwrap();
+        for tolerance in [0.0, 1.0, 5.0, 12.5, 40.0, 1e6] {
+            let simplified = simplify(&geom, tolerance).unwrap();
+            assert!(simplified.is_valid().unwrap(), "{tolerance}");
+            assert_eq!(simplified.get_num_interior_rings().unwrap(), 1, "{tolerance}");
+        }
     }
 }
