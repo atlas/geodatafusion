@@ -437,8 +437,12 @@ fn is_collection(geom: &impl Geom) -> GeoDataFusionResult<bool> {
     Ok(geom.geometry_type()? == GeometryTypes::GeometryCollection)
 }
 
-/// `geom`, or each member of it where it is a GEOMETRYCOLLECTION, nested ones too.
+/// `geom`, or each member of it where it is a GEOMETRYCOLLECTION, nested ones too, but for
+/// empty ones, which a union keeps.
 fn parts(geom: &impl Geom, into: &mut Vec<Geometry>) -> GeoDataFusionResult<()> {
+    if geom.is_empty()? {
+        return Ok(());
+    }
     if !is_collection(geom)? {
         into.push(Geom::clone(geom)?);
         return Ok(());
@@ -541,6 +545,13 @@ mod test {
                 Operation::SymDifference,
                 "GEOMETRYCOLLECTION(POINT(5 5),LINESTRING(0 0,20 20))",
                 "LINESTRING(0 0,20 20)",
+            ),
+            // Two parts share nothing, and leave nothing behind.
+            (
+                "LINESTRING(0 0,10 0)",
+                Operation::Intersection,
+                road,
+                "POINT(0 0)",
             ),
             (
                 road,
