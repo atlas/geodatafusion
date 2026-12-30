@@ -152,14 +152,17 @@ mod test {
 
     #[test]
     fn test_a_hole_stays_in_its_shell_at_any_tolerance() {
-        let geom = Geometry::new_from_wkt(
-            "POLYGON((0 0,30 0,30 30,0 30,0 0),(4 4,6 4,6 6,4 6,4 4))",
-        )
-        .unwrap();
+        let geom =
+            Geometry::new_from_wkt("POLYGON((0 0,30 0,30 30,0 30,0 0),(4 4,6 4,6 6,4 6,4 4))")
+                .unwrap();
         for tolerance in [0.0, 1.0, 5.0, 12.5, 40.0, 1e6] {
             let simplified = simplify(&geom, tolerance).unwrap();
             assert!(simplified.is_valid().unwrap(), "{tolerance}");
-            assert_eq!(simplified.get_num_interior_rings().unwrap(), 1, "{tolerance}");
+            assert_eq!(
+                simplified.get_num_interior_rings().unwrap(),
+                1,
+                "{tolerance}"
+            );
         }
     }
 }

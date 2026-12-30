@@ -539,7 +539,12 @@ mod test {
                 "LINESTRING(20 20,30 30)",
             ),
             ("POINT(1 1)", Operation::Intersection, road, "POINT(1 1)"),
-            ("POINT(35 32)", Operation::Intersection, road, "POINT(35 32)"),
+            (
+                "POINT(35 32)",
+                Operation::Intersection,
+                road,
+                "POINT(35 32)",
+            ),
             (
                 "POINT(1 1)",
                 Operation::SymDifference,
@@ -563,12 +568,11 @@ mod test {
             let read = |text: &str| Geometry::new_from_wkt(text).unwrap();
             let mut made = overlay(&read(a), &read(b), operation, -1.0).unwrap();
             let mut expected = read(expected);
-            let same = (made.is_empty().unwrap() && expected.is_empty().unwrap())
-                || {
-                    made.normalize().unwrap();
-                    expected.normalize().unwrap();
-                    made.to_wkt().unwrap() == expected.to_wkt().unwrap()
-                };
+            let same = (made.is_empty().unwrap() && expected.is_empty().unwrap()) || {
+                made.normalize().unwrap();
+                expected.normalize().unwrap();
+                made.to_wkt().unwrap() == expected.to_wkt().unwrap()
+            };
             assert!(same, "{a} and {b}: {}", made.to_wkt().unwrap());
         }
     }
