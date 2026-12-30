@@ -13,7 +13,7 @@ use datafusion::logical_expr::{
 use datafusion_macros::user_doc;
 use geo_traits::GeometryTrait;
 use geoarrow_array::GeoArrowArray;
-use geos::{Geom, Geometry};
+use geos::{Geom, Geometry, GeometryTypes};
 use wkt::Wkt;
 
 use crate::error::GeoDataFusionResult;
@@ -417,6 +417,9 @@ fn overlay(
     operation: Operation,
     grid_size: f64,
 ) -> GeoDataFusionResult<Geometry> {
+    if is_collection(geom)? || is_collection(other)? {
+        return overlay_by_parts(geom, other, operation, grid_size);
+    }
     let snapped = grid_size >= 0.0;
     Ok(match operation {
         Operation::Intersection if snapped => geom.intersection_prec(other, grid_size)?,
@@ -427,6 +430,75 @@ fn overlay(
         Operation::SymDifference => geom.sym_difference(other)?,
         Operation::Union if snapped => geom.union_prec(other, grid_size)?,
         Operation::Union => geom.union(other)?,
+    })
+}
+
+fn is_collection(geom: &impl Geom) -> GeoDataFusionResult<bool> {
+    Ok(geom.geometry_type()? == GeometryTypes::GeometryCollection)
+}
+
+/// `geom`, or each member of it where it is a GEOMETRYCOLLECTION, nested ones too.
+fn parts(geom: &impl Geom, into: &mut Vec<Geometry>) -> GeoDataFusionResult<()> {
+    if !is_collection(geom)? {
+        into.push(Geom::clone(geom)?);
+        return Ok(());
+    }
+    for n in 0..geom.get_num_geometries()? {
+        parts(&geom.get_geometry_n(n)?, into)?;
+    }
+    Ok(())
+}
+
+/// An overlay with a GEOMETRYCOLLECTION, as a set of points like any other. GEOS overlays
+/// the members of each dimension apart, and so keeps a point of one input that lies on a line
+/// or in a polygon of the other.
+fn overlay_by_parts(
+    geom: &Geometry,
+    other: &Geometry,
+    operation: Operation,
+    grid_size: f64,
+) -> GeoDataFusionResult<Geometry> {
+    let (mut of, mut with) = (Vec::new(), Vec::new());
+    parts(geom, &mut of)?;
+    parts(other, &mut with)?;
+    let left_of = |of: &[Geometry], with: &[Geometry]| -> GeoDataFusionResult<Vec<Geometry>> {
+        of.iter()
+            .map(|part| {
+                let part = Geom::clone(part)?;
+                with.iter().try_fold(part, |left, taken| {
+                    overlay(&left, taken, Operation::Difference, grid_size)
+                })
+            })
+            .collect()
+    };
+    let made = match operation {
+        Operation::Union => of.into_iter().chain(with).collect(),
+        Operation::Difference => left_of(&of, &with)?,
+        Operation::SymDifference => {
+            let mut made = left_of(&of, &with)?;
+            made.extend(left_of(&with, &of)?);
+            made
+        }
+        Operation::Intersection => {
+            let mut made = Vec::with_capacity(of.len() * with.len());
+            for part in &of {
+                for shared in &with {
+                    made.push(overlay(part, shared, Operation::Intersection, grid_size)?);
+                }
+            }
+            made
+        }
+    };
+    // What is made of two lines can be a collection of points and lines.
+    let mut whole = Vec::with_capacity(made.len());
+    for part in &made {
+        parts(part, &mut whole)?;
+    }
+    let whole = Geometry::create_geometry_collection(whole)?;
+    Ok(if grid_size >= 0.0 {
+        whole.unary_union_prec(grid_size)?
+    } else {
+        whole.unary_union()?
     })
 }
 
@@ -447,5 +519,46 @@ mod test {
         let sql = "SELECT ST_Intersection(ST_GeomFromText('POINT(1 1)', 4326), \
                    ST_GeomFromText('MULTIPOINT((1 1),(2 2))', 4326))";
         assert_wkb_output(&ctx, sql, 4326).await;
+    }
+
+    #[test]
+    fn test_a_collection_is_overlaid_as_one_set_of_points() {
+        let road = "GEOMETRYCOLLECTION(POINT(5 5),LINESTRING(0 0,20 20),\
+                    POLYGON((30 30,40 30,40 40,30 30)))";
+        for (a, operation, b, expected) in [
+            ("POINT(1 1)", Operation::Difference, road, "POINT EMPTY"),
+            ("POINT(1 2)", Operation::Difference, road, "POINT(1 2)"),
+            (
+                "LINESTRING(0 0,30 30)",
+                Operation::Difference,
+                road,
+                "LINESTRING(20 20,30 30)",
+            ),
+            ("POINT(1 1)", Operation::Intersection, road, "POINT(1 1)"),
+            ("POINT(35 32)", Operation::Intersection, road, "POINT(35 32)"),
+            (
+                "POINT(1 1)",
+                Operation::SymDifference,
+                "GEOMETRYCOLLECTION(POINT(5 5),LINESTRING(0 0,20 20))",
+                "LINESTRING(0 0,20 20)",
+            ),
+            (
+                road,
+                Operation::Union,
+                "POINT(1 1)",
+                "GEOMETRYCOLLECTION(LINESTRING(0 0,20 20),POLYGON((30 30,40 30,40 40,30 30)))",
+            ),
+        ] {
+            let read = |text: &str| Geometry::new_from_wkt(text).unwrap();
+            let mut made = overlay(&read(a), &read(b), operation, -1.0).unwrap();
+            let mut expected = read(expected);
+            let same = (made.is_empty().unwrap() && expected.is_empty().unwrap())
+                || {
+                    made.normalize().unwrap();
+                    expected.normalize().unwrap();
+                    made.to_wkt().unwrap() == expected.to_wkt().unwrap()
+                };
+            assert!(same, "{a} and {b}: {}", made.to_wkt().unwrap());
+        }
     }
 }

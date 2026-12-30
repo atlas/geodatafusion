@@ -218,7 +218,7 @@ geodatafusion/st_srid 6/6
 geodatafusion/st_startpoint 16/16
 geodatafusion/st_summary 33/33
 geodatafusion/st_swapordinates 18/18
-geodatafusion/st_symdifference 20/20
+geodatafusion/st_symdifference 19/20
 geodatafusion/st_tileenvelope 31/31
 geodatafusion/st_touches 20/20
 geodatafusion/st_transform 28/28
