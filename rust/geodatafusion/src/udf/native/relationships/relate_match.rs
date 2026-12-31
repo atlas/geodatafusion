@@ -107,7 +107,7 @@ pub(crate) fn relate_match(matrix: &str, pattern: &str) -> GeoDataFusionResult<b
     Ok(matrix.chars().zip(pattern.chars()).all(|(entry, wanted)| {
         match wanted.to_ascii_uppercase() {
             '*' => true,
-            'T' => matches!(entry, '0' | '1' | '2'),
+            'T' => matches!(entry, '0'..='2'),
             wanted => entry.to_ascii_uppercase() == wanted,
         }
     }))

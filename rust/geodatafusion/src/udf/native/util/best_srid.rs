@@ -69,7 +69,8 @@ pub(crate) fn best_srid(bounds: Option<GeocentricBox>) -> i32 {
         }
     }
     if width < 6.0 {
-        let zone = ((lon + 180.0) / 6.0).floor() as i32 + 1;
+        // A centre at 180 degrees is at the end of the last zone.
+        let zone = (((lon + 180.0) / 6.0).floor() as i32 + 1).min(60);
         return if lat >= 0.0 { UTM_NORTH } else { UTM_SOUTH } + zone;
     }
     if height < 25.0 {
@@ -122,7 +123,8 @@ pub(crate) fn best_srid_projection(srid: i32) -> Option<String> {
             let (band, column) = (index / 20, index % 20);
             let tile_width = tile_width(band);
             let columns = (360.0 / tile_width) as i32;
-            if !(0..6).contains(&band) || column >= columns {
+            // The column after the last is centred on the first one's tile, past 180 degrees.
+            if !(0..6).contains(&band) || column > columns {
                 return None;
             }
             let lat = -90.0 + 30.0 * band as f64 + 15.0;
@@ -130,4 +132,26 @@ pub(crate) fn best_srid_projection(srid: i32) -> Option<String> {
             format!("+proj=laea +lat_0={lat} +lon_0={lon} +x_0=0 +y_0=0 {WGS84}")
         }
     })
+}
+
+#[cfg(test)]
+mod test {
+    use wkt::Wkt;
+
+    use super::*;
+
+    /// Shapes centred at 180 degrees, whose zone or column is counted past the last.
+    #[test]
+    fn test_a_centre_at_180_degrees_has_a_projection() {
+        for (wkt, srid) in [
+            ("POINT(180 0)", UTM_NORTH + 60),
+            ("POINT(180 -10)", UTM_SOUTH + 60),
+            ("LINESTRING(170 10,-170 10)", 999235),
+        ] {
+            let geom: Wkt<f64> = wkt.parse().unwrap();
+            let chosen = best_srid(GeocentricBox::new(&geom));
+            assert_eq!(chosen, srid, "{wkt}");
+            assert!(best_srid_projection(chosen).is_some(), "{wkt}");
+        }
+    }
 }
